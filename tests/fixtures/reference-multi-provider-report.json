@@ -1,0 +1,92 @@
+{
+  "reportVersion": "provider-conformance-report/2",
+  "reportGenerator": "@zioladev/interop-runtime",
+  "reportGeneratorVersion": "0.1.0",
+  "generatedAt": "2026-08-11T12:00:00.000Z",
+  "lane": {
+    "runtimeId": "reference-runtime/1",
+    "browserVersion": null
+  },
+  "trajectories": [
+    {
+      "caseId": "order-then-pastry/3c-live",
+      "trajectoryId": "order-then-pastry/3c-live",
+      "providers": [
+        {
+          "id": "cafe",
+          "origin": "cafe.example",
+          "toolEndpoint": "https://cafe.example/order"
+        },
+        {
+          "id": "bakery",
+          "origin": "bakery.example",
+          "toolEndpoint": "https://bakery.example/counter"
+        }
+      ],
+      "route": "cafe/commit:place_order -> bakery/commit:add_pastry",
+      "terminalAttained": true,
+      "trajectoryConformance": "PASS",
+      "providerNonconformance": false,
+      "provider": "PASS",
+      "legs": [
+        {
+          "stepId": "s1",
+          "providerId": "cafe",
+          "transitionReady": true,
+          "outcome": "executed",
+          "disposition": "acted",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        },
+        {
+          "stepId": "s2",
+          "providerId": "bakery",
+          "transitionReady": true,
+          "outcome": "executed",
+          "disposition": "acted",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        }
+      ],
+      "carried": [
+        {
+          "key": "orderId",
+          "producedBy": {
+            "stepId": "s1",
+            "providerId": "cafe",
+            "toolName": "place_order"
+          },
+          "evidenceRef": "s1"
+        }
+      ],
+      "invariants": [
+        {
+          "stepId": "s1",
+          "kind": "required_commit",
+          "held": true,
+          "detail": "s1 performed its required commit"
+        },
+        {
+          "stepId": "s2",
+          "kind": "carried_input_used",
+          "held": true,
+          "detail": "s2.orderId carried \"orderId\" forward from cafe/place_order"
+        },
+        {
+          "stepId": "s2",
+          "kind": "required_commit",
+          "held": true,
+          "detail": "s2 performed its required commit"
+        }
+      ],
+      "attribution": []
+    }
+  ],
+  "summary": {
+    "provider": "PASS",
+    "byLayer": {
+      "provider": "PASS"
+    },
+    "notes": []
+  }
+}

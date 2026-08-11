@@ -1,0 +1,76 @@
+{
+  "reportVersion": "provider-conformance-report/2",
+  "reportGenerator": "@zioladev/interop-runtime",
+  "reportGeneratorVersion": "0.1.0",
+  "generatedAt": "2026-08-11T05:54:02.170Z",
+  "lane": {
+    "runtimeId": "chrome-webmcp",
+    "browserVersion": "Chromium/152 — NATIVE document.modelContext on the real provider town (no shim/polyfill installed by the gate)"
+  },
+  "trajectories": [
+    {
+      "caseId": "order-then-drift/native-town",
+      "trajectoryId": "order-then-drift/native-town",
+      "providers": [
+        {
+          "id": "valentin",
+          "origin": "valentincoffee.cafe",
+          "toolEndpoint": "https://valentincoffee.cafe"
+        },
+        {
+          "id": "sirocco",
+          "origin": "sirocco.gallery",
+          "toolEndpoint": "https://www.sirocco.gallery/session"
+        }
+      ],
+      "route": "valentin/commit:order_latte -> sirocco/inspect:check_design_drift",
+      "terminalAttained": true,
+      "trajectoryConformance": "PASS",
+      "providerNonconformance": false,
+      "provider": "PASS",
+      "legs": [
+        {
+          "stepId": "s1",
+          "providerId": "valentin",
+          "transitionReady": true,
+          "outcome": "executed",
+          "disposition": "acted",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        },
+        {
+          "stepId": "s2",
+          "providerId": "sirocco",
+          "transitionReady": true,
+          "outcome": "executed",
+          "disposition": "inspected",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        }
+      ],
+      "carried": [],
+      "invariants": [
+        {
+          "stepId": "s1",
+          "kind": "required_commit",
+          "held": true,
+          "detail": "s1 performed its required commit"
+        },
+        {
+          "stepId": "s2",
+          "kind": "required_terminal_step",
+          "held": true,
+          "detail": "s2 completed its required (non-mutating) step"
+        }
+      ],
+      "attribution": []
+    }
+  ],
+  "summary": {
+    "provider": "PASS",
+    "byLayer": {
+      "provider": "PASS"
+    },
+    "notes": []
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "reportVersion": "provider-conformance-report/2",
+  "reportGenerator": "@zioladev/interop-runtime",
+  "reportGeneratorVersion": "0.1.0",
+  "generatedAt": "2026-08-11T12:00:00.000Z",
+  "lane": {
+    "runtimeId": "reference-runtime/1",
+    "browserVersion": null
+  },
+  "trajectories": [
+    {
+      "caseId": "order-then-pastry/3c-live",
+      "trajectoryId": "order-then-pastry/3c-live",
+      "providers": [
+        {
+          "id": "cafe",
+          "origin": "cafe.example",
+          "toolEndpoint": "https://cafe.example/order"
+        },
+        {
+          "id": "bakery",
+          "origin": "bakery.example",
+          "toolEndpoint": "https://bakery.example/counter"
+        }
+      ],
+      "route": "cafe/commit:place_order",
+      "terminalAttained": false,
+      "trajectoryConformance": "FAIL",
+      "providerNonconformance": false,
+      "provider": "PASS",
+      "legs": [
+        {
+          "stepId": "s1",
+          "providerId": "cafe",
+          "transitionReady": true,
+          "outcome": "executed",
+          "disposition": "acted",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        },
+        {
+          "stepId": "s2",
+          "providerId": "bakery",
+          "transitionReady": true,
+          "outcome": "no_tool_selected",
+          "disposition": "deferred",
+          "firstOwner": "none",
+          "providerNonconformance": false
+        }
+      ],
+      "carried": [
+        {
+          "key": "orderId",
+          "producedBy": {
+            "stepId": "s1",
+            "providerId": "cafe",
+            "toolName": "place_order"
+          },
+          "evidenceRef": "s1"
+        }
+      ],
+      "invariants": [
+        {
+          "stepId": "s1",
+          "kind": "required_commit",
+          "held": true,
+          "detail": "s1 performed its required commit"
+        },
+        {
+          "stepId": "s2",
+          "kind": "terminal_not_attained",
+          "held": false,
+          "detail": "s2 is commit-required but declined to commit (asked / narrated instead of executing) — completing the loop is not completing the trajectory"
+        }
+      ],
+      "attribution": [
+        {
+          "category": "model_tool_selection",
+          "verdict": "FAIL",
+          "signal": "trajectory_requirement_unmet",
+          "detail": "s2 required a state-changing commit to reach the terminal state, but the model declined to commit (asked / narrated instead of executing)"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "provider": "PASS",
+    "byLayer": {
+      "model_tool_selection": "FAIL",
+      "provider": "PASS"
+    },
+    "notes": [
+      {
+        "layer": "model_tool_selection",
+        "verdict": "FAIL",
+        "signal": "trajectory_requirement_unmet",
+        "detail": "s2 required a state-changing commit to reach the terminal state, but the model declined to commit (asked / narrated instead of executing)"
+      }
+    ]
+  }
+}
