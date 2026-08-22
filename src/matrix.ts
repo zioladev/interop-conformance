@@ -52,8 +52,8 @@ const laneStatus = (cells: MatrixCell[]): LaneStatus =>
   cells.some((c) => c.verdict === 'failed') ? 'failed' : cells.some((c) => c.verdict === 'unevaluable') ? 'unevaluable' : 'satisfied';
 
 /** Build the profile-required qualification matrix for a bundle. Fills ONLY the required cells (4C). */
-export function buildQualificationMatrix(profile: QualificationProfile, bundle: unknown[] | QualificationBundle, opts: QualifyOptions = {}): QualificationMatrix {
-  const result = qualify(profile, bundle, opts);
+export async function buildQualificationMatrix(profile: QualificationProfile, bundle: unknown[] | QualificationBundle, opts: QualifyOptions = {}): Promise<QualificationMatrix> {
+  const result = await qualify(profile, bundle, opts);
   const byLane = (laneId: string): RequirementResult[] => result.requirements.filter((r) => r.lane === laneId);
 
   const rows: MatrixRow[] = profile.requiredLanes.map((lane) => {

@@ -24,8 +24,8 @@ const REF_FAIL = load('reference-fail-multi-provider-report.json');
 const NAT = load('native-multi-provider-report.json');
 
 // ── Positive composition: two lanes, two reports, each lane satisfied ATOMICALLY by its own report ──
-test('dual-lane profile → QUALIFIED by composing the reference report AND the native report', () => {
-  const r = qualify(DUAL, [REF1, NAT]);
+test('dual-lane profile → QUALIFIED by composing the reference report AND the native report', async () => {
+  const r = await qualify(DUAL, [REF1, NAT]);
   assert.equal(r.status, 'qualified');
   // Requirement→evidence mapping: the reference-lane requirements are backed by the reference report,
   // the native-lane requirements by the native report — never stitched (D8).
@@ -38,15 +38,15 @@ test('dual-lane profile → QUALIFIED by composing the reference report AND the 
   assert.ok(natReqs.every((x) => x.evidence === natHash), 'native reqs backed by the native report');
 });
 
-test('dual-lane profile with only the reference report → INSUFFICIENT (native lane absent)', () => {
-  const r = qualify(DUAL, [REF1]);
+test('dual-lane profile with only the reference report → INSUFFICIENT (native lane absent)', async () => {
+  const r = await qualify(DUAL, [REF1]);
   assert.equal(r.status, 'insufficient_evidence');
   assert.ok(r.missing.includes('native-browser-lane'));
   assert.equal(r.failures.length, 0);
 });
 
 // ── The anti-merge law: a same-trajectory profile MUST NOT fuse two different journeys ──────────────
-test('a same-trajectory-strict profile refuses to compose two DIFFERENT trajectories (D8)', () => {
+test('a same-trajectory-strict profile refuses to compose two DIFFERENT trajectories (D8)', async () => {
   const strict: QualificationProfile = Object.freeze({
     ...DUAL,
     id: 'trajectory/multi-provider-portable@0-draft',
@@ -54,24 +54,24 @@ test('a same-trajectory-strict profile refuses to compose two DIFFERENT trajecto
   }) as QualificationProfile;
   // ref (order-then-pastry) qualifies reference; native (order-then-drift) qualifies native — but they
   // are DIFFERENT journeys, so the composed "portable" claim is not supported by compatible evidence.
-  const r = qualify(strict, [REF1, NAT]);
+  const r = await qualify(strict, [REF1, NAT]);
   assert.equal(r.status, 'insufficient_evidence', 'not qualified — the runtime must not fuse two partial truths');
   assert.ok(r.missing.some((m) => m.startsWith('cross-lane-compatibility')));
   assert.equal(r.failures.length, 0, 'incompatibility is missing-evidence, not a failure');
 });
 
 // ── Deterministic duplicate / conflict handling on one lane ─────────────────────────────────────────
-test('duplicate agreeing evidence (two passing reference reports) → QUALIFIED, both recorded, deterministic', () => {
-  const a = qualify(REFERENCE, [REF1, REF2]);
-  const b = qualify(REFERENCE, [REF2, REF1]); // order must not matter
+test('duplicate agreeing evidence (two passing reference reports) → QUALIFIED, both recorded, deterministic', async () => {
+  const a = await qualify(REFERENCE, [REF1, REF2]);
+  const b = await qualify(REFERENCE, [REF2, REF1]); // order must not matter
   assert.equal(a.status, 'qualified');
   assert.deepEqual(a.evidence.lanes[0]!.reportHashes.slice().sort(), b.evidence.lanes[0]!.reportHashes.slice().sort());
   assert.equal(a.evidence.lanes[0]!.reportHashes.length, 2, 'both same-target runs are recorded');
   assert.equal(a.evidence.bundleHash, b.evidence.bundleHash, 'bundle hash is order-independent');
 });
 
-test('conflicting same-target evidence (a passing AND a failing run) → NOT_QUALIFIED (no cherry-picking)', () => {
-  const r = qualify(REFERENCE, [REF1, REF_FAIL]);
+test('conflicting same-target evidence (a passing AND a failing run) → NOT_QUALIFIED (no cherry-picking)', async () => {
+  const r = await qualify(REFERENCE, [REF1, REF_FAIL]);
   assert.equal(r.status, 'not_qualified', 'a passing sibling run cannot mask a same-target failure');
   assert.ok(r.failures.some((f) => f.requirement === 'terminalAttained'));
   // D3 still holds: the failure is model-owned, provider grade is untouched.
@@ -79,8 +79,8 @@ test('conflicting same-target evidence (a passing AND a failing run) → NOT_QUA
 });
 
 // ── Bundle manifest ────────────────────────────────────────────────────────────────────────────────
-test('the manifest binds the whole bundle: per-lane evidence + a bundle hash', () => {
-  const r = qualify(DUAL, [REF1, NAT]);
+test('the manifest binds the whole bundle: per-lane evidence + a bundle hash', async () => {
+  const r = await qualify(DUAL, [REF1, NAT]);
   assert.equal(r.evidence.lanes.length, 2);
   assert.match(r.evidence.bundleHash, /^sha256:[0-9a-f]{64}$/);
   assert.equal(r.evidence.reports.length, 2, 'two contributing reports');

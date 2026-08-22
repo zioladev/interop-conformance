@@ -24,7 +24,8 @@ export type {
 export { CONSUMED_REPORT_VERSION, readEvidenceReport } from './evidence.ts';
 export type { EvidenceReport, EvidenceTrajectory, ReadResult } from './evidence.ts';
 
-export { canonicalJson, sha256 } from './hash.ts';
+export { canonicalJson, sha256, setSha256Digest } from './hash.ts';
+export type { Sha256Digest } from './hash.ts';
 
 export type { QualificationProfile, LaneMatcher, Requirement, CrossLaneCompatibility } from './profile.ts';
 export {

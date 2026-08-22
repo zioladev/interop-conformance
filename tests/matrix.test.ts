@@ -17,16 +17,16 @@ const REF = load('reference-multi-provider-report.json');
 const REF_FAIL = load('reference-fail-multi-provider-report.json');
 const NAT = load('native-multi-provider-report.json');
 
-test('dual-lane matrix: both required lanes filled, all cells satisfied → QUALIFIED', () => {
-  const m = buildQualificationMatrix(DUAL, [REF, NAT], { qualifiedAt: '2026-08-11T13:00:00Z' });
+test('dual-lane matrix: both required lanes filled, all cells satisfied → QUALIFIED', async () => {
+  const m = await buildQualificationMatrix(DUAL, [REF, NAT], { qualifiedAt: '2026-08-11T13:00:00Z' });
   assert.equal(m.status, 'qualified');
   assert.equal(m.rows.length, 2);
   assert.ok(m.rows.every((r) => r.status === 'satisfied'));
   assert.ok(m.rows.every((r) => r.cells.every((c) => c.verdict === 'held')));
 });
 
-test('every cell carries evidence lineage matching the manifest (auditable)', () => {
-  const m = buildQualificationMatrix(DUAL, [REF, NAT]);
+test('every cell carries evidence lineage matching the manifest (auditable)', async () => {
+  const m = await buildQualificationMatrix(DUAL, [REF, NAT]);
   for (const row of m.rows) {
     const laneRef = m.evidence.lanes.find((l) => l.lane === row.key)!;
     assert.deepEqual(row.lineage.reportHashes, laneRef.reportHashes);
@@ -39,8 +39,8 @@ test('every cell carries evidence lineage matching the manifest (auditable)', ()
 
 // The hard rule: a cell is EVIDENCE, not a vote. One failing REQUIRED lane is not outvoted by an
 // all-green sibling lane — the profile logic disqualifies.
-test('a failing required lane is NOT outvoted by a fully-green lane → NOT_QUALIFIED', () => {
-  const m = buildQualificationMatrix(DUAL, [REF_FAIL, NAT]);
+test('a failing required lane is NOT outvoted by a fully-green lane → NOT_QUALIFIED', async () => {
+  const m = await buildQualificationMatrix(DUAL, [REF_FAIL, NAT]);
   assert.equal(m.status, 'not_qualified');
   const ref = m.rows.find((r) => r.key === 'reference-lane')!;
   const nat = m.rows.find((r) => r.key === 'native-browser-lane')!;
@@ -50,8 +50,8 @@ test('a failing required lane is NOT outvoted by a fully-green lane → NOT_QUAL
   assert.equal(m.status, 'not_qualified');
 });
 
-test('a missing required lane → that column is N/A → INSUFFICIENT_EVIDENCE', () => {
-  const m = buildQualificationMatrix(DUAL, [REF]); // native lane absent
+test('a missing required lane → that column is N/A → INSUFFICIENT_EVIDENCE', async () => {
+  const m = await buildQualificationMatrix(DUAL, [REF]); // native lane absent
   assert.equal(m.status, 'insufficient_evidence');
   const nat = m.rows.find((r) => r.key === 'native-browser-lane')!;
   assert.equal(nat.status, 'unevaluable');
@@ -59,8 +59,8 @@ test('a missing required lane → that column is N/A → INSUFFICIENT_EVIDENCE',
   assert.ok(nat.cells.every((c) => c.verdict === 'unevaluable' && c.evidence === undefined));
 });
 
-test('render shows the grid, the "not a vote" note, and the derived status', () => {
-  const out = renderQualificationMatrix(buildQualificationMatrix(DUAL, [REF, NAT]));
+test('render shows the grid, the "not a vote" note, and the derived status', async () => {
+  const out = renderQualificationMatrix(await buildQualificationMatrix(DUAL, [REF, NAT]));
   assert.match(out, /Profile: trajectory\/multi-provider-dual-lane@1/);
   assert.match(out, /reference-lane/);
   assert.match(out, /native-browser-lane/);

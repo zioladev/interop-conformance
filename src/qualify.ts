@@ -139,12 +139,12 @@ function reportRef(r: Readable): EvidenceReportRef {
  * @param profile a frozen QualificationProfile (criteria set BEFORE evaluation — D5).
  * @param bundle  raw `provider-conformance-report/2` objects, as an array or a { reports } bundle.
  */
-export function qualify(profile: QualificationProfile, bundle: unknown[] | QualificationBundle, opts: QualifyOptions = {}): QualificationResult {
+export async function qualify(profile: QualificationProfile, bundle: unknown[] | QualificationBundle, opts: QualifyOptions = {}): Promise<QualificationResult> {
   const reports = Array.isArray(bundle) ? bundle : bundle.reports;
   const readable: Readable[] = [];
   for (const raw of reports) {
     const r = readEvidenceReport(raw);
-    if (r.ok) readable.push({ raw, report: r.report, hash: sha256(raw) });
+    if (r.ok) readable.push({ raw, report: r.report, hash: await sha256(raw) });
   }
   const byHash = new Map(readable.map((r) => [r.hash, r]));
 
@@ -208,7 +208,7 @@ export function qualify(profile: QualificationProfile, bundle: unknown[] | Quali
     profileVersion: profile.version,
     reports: contributingHashes.map((h) => reportRef(byHash.get(h)!)),
     lanes: laneEvidence,
-    bundleHash: sha256(contributingHashes),
+    bundleHash: await sha256(contributingHashes),
     ...(opts.qualifiedAt !== undefined ? { qualifiedAt: opts.qualifiedAt } : {}),
   };
 

@@ -24,39 +24,39 @@ const REF_FAIL = load('reference-fail-multi-provider-report.json');
 const verdictOf = (r: ReturnType<typeof qualify>, kind: string) => r.requirements.find((x) => x.requirement === kind)?.verdict;
 
 // ── The flip: same evidence shape, different profile, different status ────────────────────────────
-test('reference report → reference profile → QUALIFIED', () => {
-  const r = qualify(REFERENCE, [REF]);
+test('reference report → reference profile → QUALIFIED', async () => {
+  const r = await qualify(REFERENCE, [REF]);
   assert.equal(r.status, 'qualified');
   assert.equal(r.missing.length, 0);
   assert.equal(r.failures.length, 0);
   assert.ok(r.requirements.every((x) => x.verdict === 'held'));
 });
 
-test('reference report → NATIVE profile → INSUFFICIENT_EVIDENCE (missing native lane)', () => {
-  const r = qualify(NATIVE, [REF]);
+test('reference report → NATIVE profile → INSUFFICIENT_EVIDENCE (missing native lane)', async () => {
+  const r = await qualify(NATIVE, [REF]);
   assert.equal(r.status, 'insufficient_evidence');
   assert.deepEqual(r.missing, ['native-browser-lane']);
   assert.equal(r.failures.length, 0, 'a missing lane is NOT a failure (D2)');
   assert.ok(r.requirements.every((x) => x.verdict === 'unevaluable'));
 });
 
-test('native report → NATIVE profile → QUALIFIED', () => {
-  const r = qualify(NATIVE, [NAT]);
+test('native report → NATIVE profile → QUALIFIED', async () => {
+  const r = await qualify(NATIVE, [NAT]);
   assert.equal(r.status, 'qualified');
   assert.equal(r.failures.length, 0);
   // carried:[] on the native town is vacuously valid under validIfPresent (not a failure, not unevaluable).
   assert.equal(verdictOf(r, 'carriedProvenance'), 'held');
 });
 
-test('native report → reference profile → INSUFFICIENT_EVIDENCE (missing reference lane)', () => {
-  const r = qualify(REFERENCE, [NAT]);
+test('native report → reference profile → INSUFFICIENT_EVIDENCE (missing reference lane)', async () => {
+  const r = await qualify(REFERENCE, [NAT]);
   assert.equal(r.status, 'insufficient_evidence');
   assert.deepEqual(r.missing, ['reference-lane']);
 });
 
 // ── The third state, and D3: a failure is not_qualified, but attribution is never relabeled ───────
-test('failing reference report → reference profile → NOT_QUALIFIED, provider grade untouched (D3)', () => {
-  const r = qualify(REFERENCE, [REF_FAIL]);
+test('failing reference report → reference profile → NOT_QUALIFIED, provider grade untouched (D3)', async () => {
+  const r = await qualify(REFERENCE, [REF_FAIL]);
   assert.equal(r.status, 'not_qualified');
   const failed = r.failures.map((f) => f.requirement).sort();
   assert.deepEqual(failed, ['terminalAttained', 'trajectoryConformance']);
@@ -66,32 +66,32 @@ test('failing reference report → reference profile → NOT_QUALIFIED, provider
 });
 
 // ── Evidence binding (D6) ─────────────────────────────────────────────────────────────────────────
-test('result carries an evidence manifest hashing the exact report (D6)', () => {
-  const r = qualify(REFERENCE, [REF]);
+test('result carries an evidence manifest hashing the exact report (D6)', async () => {
+  const r = await qualify(REFERENCE, [REF]);
   assert.equal(r.evidence.reports.length, 1);
   const ref = r.evidence.reports[0]!;
   assert.match(ref.reportHash, /^sha256:[0-9a-f]{64}$/);
   assert.equal(ref.reportVersion, 'provider-conformance-report/2');
   assert.equal(ref.lane.runtimeId, 'reference-runtime/1');
   // Deterministic: same evidence → same hash.
-  assert.equal(qualify(REFERENCE, [REF]).evidence.reports[0]!.reportHash, ref.reportHash);
+  assert.equal((await qualify(REFERENCE, [REF])).evidence.reports[0]!.reportHash, ref.reportHash);
 });
 
-test('qualifiedAt is caller-supplied (the core never reads the clock)', () => {
-  const stamped = qualify(REFERENCE, [REF], { qualifiedAt: '2026-08-11T12:00:00.000Z' });
+test('qualifiedAt is caller-supplied (the core never reads the clock)', async () => {
+  const stamped = await qualify(REFERENCE, [REF], { qualifiedAt: '2026-08-11T12:00:00.000Z' });
   assert.equal(stamped.evidence.qualifiedAt, '2026-08-11T12:00:00.000Z');
-  assert.equal(qualify(REFERENCE, [REF]).evidence.qualifiedAt, undefined);
+  assert.equal((await qualify(REFERENCE, [REF])).evidence.qualifiedAt, undefined);
 });
 
 // ── Mixed bundle: the profile picks the lane it needs ────────────────────────────────────────────
-test('a bundle with BOTH reports qualifies each profile against its own lane', () => {
+test('a bundle with BOTH reports qualifies each profile against its own lane', async () => {
   const bundle = [REF, NAT];
-  assert.equal(qualify(REFERENCE, bundle).status, 'qualified');
-  assert.equal(qualify(NATIVE, bundle).status, 'qualified');
+  assert.equal((await qualify(REFERENCE, bundle)).status, 'qualified');
+  assert.equal((await qualify(NATIVE, bundle)).status, 'qualified');
 });
 
-test('render produces a human artifact with a Status line', () => {
-  const out = renderQualificationResult(qualify(NATIVE, [NAT]));
+test('render produces a human artifact with a Status line', async () => {
+  const out = renderQualificationResult(await qualify(NATIVE, [NAT]));
   assert.match(out, /Profile: trajectory\/multi-provider-native@1/);
   assert.match(out, /Status: QUALIFIED/);
 });
