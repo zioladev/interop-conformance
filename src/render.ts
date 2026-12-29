@@ -26,6 +26,10 @@ export function renderQualificationResult(result: QualificationResult): string {
   lines.push(`Status: ${STATUS_LABEL[result.status]}`);
   if (result.missing.length) lines.push(`Missing: ${result.missing.join(', ')}`);
   if (result.failures.length) lines.push(`Failed: ${result.failures.map((f) => `${f.requirement}@${f.lane}`).join(', ')}`);
+  if (result.refused.length) {
+    lines.push('Refused evidence:');
+    for (const r of result.refused) lines.push(`  - #${r.index}${r.reportVersion ? ` ${r.reportVersion}` : ''}: ${r.reason}`);
+  }
   if (result.evidence.reports.length) {
     lines.push('Evidence:');
     for (const r of result.evidence.reports) {

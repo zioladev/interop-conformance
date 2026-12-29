@@ -3,7 +3,7 @@
 **Qualify WebMCP interoperability against frozen, versioned profiles.**
 
 `@zioladev/interop-conformance` takes already-recorded interoperability evidence — Phase III's
-`provider-conformance-report/2` — and evaluates it against a **frozen, versioned profile**, producing
+`provider-conformance-report/2` or `/3` trajectory reports — and evaluates it against a **frozen, versioned profile**, producing
 a three-state result: **`qualified`**, **`not_qualified`**, or **`insufficient_evidence`**, bound to
 the exact evidence by content hash.
 
@@ -20,13 +20,14 @@ import {
   renderQualificationResult,
 } from '@zioladev/interop-conformance';
 
-// `bundle` is an array of provider-conformance-report/2 objects (Phase III output, as parsed JSON).
-const result = qualify(TRAJECTORY_MULTI_PROVIDER_NATIVE_V1, bundle, { qualifiedAt: new Date().toISOString() });
+// `bundle` is an array of provider-conformance-report/2 or /3 objects (Phase III output, as parsed JSON).
+const result = await qualify(TRAJECTORY_MULTI_PROVIDER_NATIVE_V1, bundle, { qualifiedAt: new Date().toISOString() });
 
 result.status;              // 'qualified' | 'not_qualified' | 'insufficient_evidence'
 result.missing;             // required lanes / requirements that could not be evaluated
 result.failures;            // requirements that definitively FAILED
 result.requirements;        // every requirement's per-lane verdict: 'held' | 'failed' | 'unevaluable'
+result.refused;             // bundle entries that could not be read, with the reason (never evidence)
 result.evidence;            // manifest: profile version + each report's version/generator/lane/hash
 
 console.log(renderQualificationResult(result));
@@ -48,6 +49,36 @@ Evidence:
   - @zioladev/interop-runtime@0.1.0 · provider-conformance-report/2 · order-then-drift/native-town · sha256:d086ce29bf7b…
 ```
 
+## Report versions
+
+| Version | Produced by | How it is read |
+|---|---|---|
+| `provider-conformance-report/2` | `@zioladev/interop-runtime` 0.1.x | As in 0.2.0: structure checked; values not checked against a vocabulary. |
+| `provider-conformance-report/3` | `@zioladev/interop-runtime` 0.2.0 | Strictly: `legs`, `carried`, `invariants`, `attribution` and `summary` required; every leg outcome, disposition, first owner, attribution category/verdict/signal, invariant kind and summary layer/verdict must be in the frozen `/3` vocabulary (`REPORT_VOCABULARY_V3`). `definitions` is validated and carried when present. |
+
+Anything else — `/1`, `/4`, a malformed report, or a `/3` value outside the vocabulary — is **refused**:
+it contributes nothing, its lane stays absent (`insufficient_evidence`), and `result.refused` records
+why. `SUPPORTED_REPORT_VERSIONS` lists what is read; the manifest records which version each
+contributing report declared. (`CONSUMED_REPORT_VERSION` is kept, deprecated, with its 0.2.0 value `/2`.)
+
+**`/3` separates conformance from attainment.** A trajectory can grade `trajectoryConformance: PASS`
+with `terminalAttained: false` — a valid provider refusal (`provider_declined`), a correct
+execution-control stop, or an outcome with no verified execution (`execution_unverified`). None of these
+is anyone's fault, and none is attainment:
+
+```ts
+const r = await qualify(TRAJECTORY_MULTI_PROVIDER_REFERENCE_V1, [declinedV3Report]);
+r.status;                          // 'not_qualified' — only terminalAttained failed
+r.failures[0].detail;              // 'terminal state not attained (s1: provider_declined; s2: clarification)
+                                   //  — the trajectory conformed and no fault is recorded, but the objective was not attained'
+// trajectoryConformance, providerGrade, noProviderOwnedFailure: all held — no fault is invented.
+
+(await qualify(TRAJECTORY_MULTI_PROVIDER_REFERENCE_V1, [unverifiedV3Report])).status;  // 'insufficient_evidence'
+```
+
+When the only unattained legs have no verified execution, `terminalAttained` is `unevaluable`: the
+evidence can't say whether the objective was met, so it is neither a pass nor a failure.
+
 ## The three states — and why `insufficient_evidence` is first-class
 
 Missing evidence is **never** treated as pass or fail. The same native report qualifies the *native*
@@ -55,8 +86,8 @@ profile but returns `insufficient_evidence` against the *reference* profile — 
 lane simply isn't in the bundle:
 
 ```ts
-qualify(TRAJECTORY_MULTI_PROVIDER_NATIVE_V1,    [nativeReport]).status;    // 'qualified'
-qualify(TRAJECTORY_MULTI_PROVIDER_REFERENCE_V1, [nativeReport]).status;    // 'insufficient_evidence'  (missing: reference-lane)
+(await qualify(TRAJECTORY_MULTI_PROVIDER_NATIVE_V1,    [nativeReport])).status;    // 'qualified'
+(await qualify(TRAJECTORY_MULTI_PROVIDER_REFERENCE_V1, [nativeReport])).status;    // 'insufficient_evidence'  (missing: reference-lane)
 ```
 
 That single flip — same evidence, different frozen profile, different result — is the whole point:
@@ -80,7 +111,7 @@ A profile is a closed vocabulary of **required lanes** + **requirements** — se
 
 ### Deferred profiles (absence is intentional, not an omission)
 
-Some profiles are deliberately **not** shipped because `provider-conformance-report/2` does not yet carry
+Some profiles are deliberately **not** shipped because the trajectory reports (`/2`, and still `/3`) do not yet carry
 the evidence they'd need. They are listed here so their absence is understood as honesty, not a gap — each
 will arrive when the named **additive provenance field** is added upstream (never inferred through a side
 channel):
@@ -100,7 +131,7 @@ without ever merging partial truths. Each required lane's **entire** requirement
 reports to manufacture a claim no single report supports.
 
 ```ts
-qualify(TRAJECTORY_MULTI_PROVIDER_DUAL_LANE_V1, [referenceReport, nativeReport]).status;  // 'qualified'
+(await qualify(TRAJECTORY_MULTI_PROVIDER_DUAL_LANE_V1, [referenceReport, nativeReport])).status;  // 'qualified'
 ```
 
 - **Requirement→evidence mapping** — each `RequirementResult.evidence` is the `reportHash` that produced
@@ -119,7 +150,7 @@ the final status from profile logic (never a vote over cells).
 
 ```ts
 import { buildQualificationMatrix, renderQualificationMatrix, TRAJECTORY_MULTI_PROVIDER_DUAL_LANE_V1 } from '@zioladev/interop-conformance';
-console.log(renderQualificationMatrix(buildQualificationMatrix(TRAJECTORY_MULTI_PROVIDER_DUAL_LANE_V1, [referenceReport, nativeReport])));
+console.log(renderQualificationMatrix(await buildQualificationMatrix(TRAJECTORY_MULTI_PROVIDER_DUAL_LANE_V1, [referenceReport, nativeReport])));
 ```
 
 ```
@@ -152,6 +183,8 @@ is fully green — green cells never outvote a disqualifying required cell.
 - **D6 — Qualification is bound to its evidence.** The result carries an evidence manifest hashing each report; a new provider/browser/model/profile version requires re-qualification.
 - **D8 — Aggregation never merges partial truths.** A lane is satisfied by one report (or one group of same-target runs), never by stitching requirements across reports; cross-lane composition is gated by compatibility.
 - **D9 — A matrix cell is evidence, not a vote.** The final status follows profile logic; a disqualifying required cell disqualifies, and green cells never outvote it.
+- **D10 — Named report versions; anything else is refused.** `/2` and `/3` are read; an unsupported version, malformed report or out-of-vocabulary `/3` value is refused with a recorded reason.
+- **D11 — Trajectory PASS is not attainment, and unknown is not executed.** A refusal or control stop fails `terminalAttained` without inventing a fault; an unverified outcome leaves it `unevaluable`.
 
 ## Evidence binding
 

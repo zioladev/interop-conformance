@@ -1,6 +1,6 @@
 {
   "name": "@zioladev/interop-conformance",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Qualify WebMCP interoperability against frozen, versioned profiles: take Phase III trajectory evidence and evaluate whether an implementation is qualified, not_qualified, or has insufficient_evidence — without executing anything or altering lower-layer attribution.",
   "keywords": [
     "webmcp",

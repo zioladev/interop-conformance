@@ -44,6 +44,8 @@ export interface QualificationMatrix {
   rows: MatrixRow[];
   /** Cross-lane compatibility cells (lane `*`), when the profile composes >1 lane. */
   compatibility: MatrixCell[];
+  /** Bundle entries refused as unreadable, copied from qualify() (0.3.0). */
+  refused: QualificationResult['refused'];
   evidence: EvidenceManifest;
   qualifiedAt?: string;
 }
@@ -79,6 +81,7 @@ export async function buildQualificationMatrix(profile: QualificationProfile, bu
     dimensions: ['lane'],
     rows,
     compatibility,
+    refused: result.refused,
     evidence: result.evidence,
     ...(opts.qualifiedAt !== undefined ? { qualifiedAt: opts.qualifiedAt } : {}),
   };

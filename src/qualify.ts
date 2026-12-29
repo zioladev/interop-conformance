@@ -11,10 +11,16 @@
 //     group of same-target repeated runs). Evidence is never stitched across reports to manufacture a
 //     stronger claim than any single report supports. Same-target repeated runs cannot be cherry-picked
 //     (a failure among them stands). Cross-lane composition is gated by the profile's compatibility.
+//   • Versions (0.3.0): `/2` and `/3` reports are read. An unsupported or unreadable report is
+//     REFUSED — recorded in `refused` with its reason — and contributes nothing (fail-closed). A `/2`
+//     and a `/3` run of the same target are one same-target group, so neither can outvote the other.
+//   • `/3` attainment: `terminalAttained:false` is never attainment, even under trajectory PASS. When
+//     the only legs left unattained have no verified execution (`execution_unverified`), attainment
+//     is UNEVALUABLE — unknown is neither executed nor a failure.
 
 import type {
   QualificationResult, QualificationBundle, RequirementResult, RequirementVerdict,
-  EvidenceManifest, EvidenceReportRef, LaneEvidence,
+  EvidenceManifest, EvidenceReportRef, LaneEvidence, RefusedEvidence,
 } from './types.ts';
 import type { QualificationProfile, LaneMatcher, Requirement } from './profile.ts';
 import { readEvidenceReport, type EvidenceReport, type EvidenceTrajectory } from './evidence.ts';
@@ -46,12 +52,37 @@ const carriedProvenanceValid = (t: EvidenceTrajectory): boolean =>
     return !!p && typeof p.stepId === 'string' && typeof p.providerId === 'string' && typeof p.toolName === 'string';
   });
 
-/** Evaluate one requirement against one trajectory. */
-function evalRequirement(req: Requirement, t: EvidenceTrajectory): { verdict: RequirementVerdict; detail: string } {
+/**
+ * `/3` attainment. `terminalAttained` is the generator's verdict and is never re-derived (D3); this
+ * only decides whether a `false` is DEFINITIVE. It is not when every leg the report records as
+ * `terminal_not_attained` has no verified execution (or none is recorded and a leg is unverified):
+ * whether the objective was met is then unknown, so the requirement is unevaluable, never failed and
+ * never held. Otherwise it failed, and the detail names each unattained leg's recorded outcome — a
+ * refusal or a control stop is stated as what it is, not as anyone's fault.
+ */
+function terminalAttainedV3(t: EvidenceTrajectory): { verdict: RequirementVerdict; detail: string } {
+  if (t.terminalAttained) return { verdict: 'held', detail: 'terminal state attained' };
+  const outcomeOf = (stepId: string): string => t.legs.find((l) => l.stepId === stepId)?.outcome ?? 'no leg recorded';
+  const unattained = [...new Set(t.invariants.filter((i) => i.kind === 'terminal_not_attained' && !i.held).map((i) => i.stepId))];
+  const unverified = t.legs.filter((l) => l.outcome === 'execution_unverified').map((l) => l.stepId);
+  const definitive = unattained.filter((id) => outcomeOf(id) !== 'execution_unverified');
+  if (unverified.length > 0 && definitive.length === 0) {
+    return { verdict: 'unevaluable', detail: `terminal state not attained, and ${unverified.join(', ')} has no verified execution (execution_unverified) — whether the objective was attained cannot be determined from this evidence` };
+  }
+  const why = definitive.length ? ` (${definitive.map((id) => `${id}: ${outcomeOf(id)}`).join('; ')})` : '';
+  const noFault = t.trajectoryConformance === 'PASS' && !t.providerNonconformance && t.attribution.length === 0
+    ? ' — the trajectory conformed and no fault is recorded, but the objective was not attained'
+    : '';
+  return { verdict: 'failed', detail: `terminal state not attained${why}${noFault}` };
+}
+
+/** Evaluate one requirement against one trajectory of a report read under `version`. */
+function evalRequirement(req: Requirement, t: EvidenceTrajectory, version: EvidenceReport['reportVersion']): { verdict: RequirementVerdict; detail: string } {
   switch (req.kind) {
     case 'minProviders':
       return t.providers.length >= req.n ? { verdict: 'held', detail: `${t.providers.length} providers ≥ ${req.n}` } : { verdict: 'failed', detail: `${t.providers.length} providers < required ${req.n}` };
     case 'terminalAttained':
+      if (version === 'provider-conformance-report/3') return terminalAttainedV3(t);
       return t.terminalAttained ? { verdict: 'held', detail: 'terminal state attained' } : { verdict: 'failed', detail: 'terminal state not attained' };
     case 'trajectoryConformance':
       return t.trajectoryConformance === req.verdict ? { verdict: 'held', detail: `trajectoryConformance=${t.trajectoryConformance}` } : { verdict: 'failed', detail: `trajectoryConformance=${t.trajectoryConformance}, required ${req.verdict}` };
@@ -72,7 +103,7 @@ function evalRequirement(req: Requirement, t: EvidenceTrajectory): { verdict: Re
 function combineTrajectories(req: Requirement, report: EvidenceReport): { verdict: RequirementVerdict; detail: string } {
   let worst: { verdict: RequirementVerdict; detail: string } = { verdict: 'held', detail: 'held for all trajectories' };
   for (const t of report.trajectories) {
-    const r = evalRequirement(req, t);
+    const r = evalRequirement(req, t, report.reportVersion);
     if (RANK[r.verdict] > RANK[worst.verdict]) worst = r;
   }
   return worst;
@@ -137,14 +168,19 @@ function reportRef(r: Readable): EvidenceReportRef {
  * Qualify an evidence bundle against a frozen profile.
  *
  * @param profile a frozen QualificationProfile (criteria set BEFORE evaluation — D5).
- * @param bundle  raw `provider-conformance-report/2` objects, as an array or a { reports } bundle.
+ * @param bundle  raw `provider-conformance-report/2` or `/3` objects, as an array or a { reports } bundle.
  */
 export async function qualify(profile: QualificationProfile, bundle: unknown[] | QualificationBundle, opts: QualifyOptions = {}): Promise<QualificationResult> {
   const reports = Array.isArray(bundle) ? bundle : bundle.reports;
   const readable: Readable[] = [];
-  for (const raw of reports) {
+  const refused: RefusedEvidence[] = [];
+  for (const [index, raw] of reports.entries()) {
     const r = readEvidenceReport(raw);
     if (r.ok) readable.push({ raw, report: r.report, hash: await sha256(raw) });
+    else {
+      const declared = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).reportVersion : undefined;
+      refused.push({ index, ...(typeof declared === 'string' ? { reportVersion: declared } : {}), reason: r.reason });
+    }
   }
   const byHash = new Map(readable.map((r) => [r.hash, r]));
 
@@ -212,5 +248,5 @@ export async function qualify(profile: QualificationProfile, bundle: unknown[] |
     ...(opts.qualifiedAt !== undefined ? { qualifiedAt: opts.qualifiedAt } : {}),
   };
 
-  return { profile: profile.id, profileVersion: profile.version, status, missing: [...new Set(missing)], failures, requirements, evidence: manifest };
+  return { profile: profile.id, profileVersion: profile.version, status, missing: [...new Set(missing)], failures, requirements, refused, evidence: manifest };
 }

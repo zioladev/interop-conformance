@@ -1,7 +1,7 @@
 // @zioladev/interop-conformance — public surface (Phase IV: qualification).
 //
 // The interoperability QUALIFICATION layer. It takes already-recorded Phase III evidence
-// (`provider-conformance-report/2`) and evaluates it against a FROZEN, versioned interoperability
+// (`provider-conformance-report/2` or `/3`) and evaluates it against a FROZEN, versioned interoperability
 // PROFILE, producing a three-state result — `qualified` / `not_qualified` / `insufficient_evidence` —
 // bound to the exact evidence by content hash. It executes nothing and never rewrites a lower layer's
 // attribution. Package family: provider-tools (declare) · provider-conformance (measure) ·
@@ -19,10 +19,11 @@ export type {
   LaneEvidence,
   EvidenceManifest,
   QualificationResult,
+  RefusedEvidence,
 } from './types.ts';
 
-export { CONSUMED_REPORT_VERSION, readEvidenceReport } from './evidence.ts';
-export type { EvidenceReport, EvidenceTrajectory, ReadResult } from './evidence.ts';
+export { CONSUMED_REPORT_VERSION, SUPPORTED_REPORT_VERSIONS, REPORT_VOCABULARY_V3, readEvidenceReport } from './evidence.ts';
+export type { EvidenceReport, EvidenceTrajectory, EvidenceLeg, EvidenceDefinition, ReadResult, SupportedReportVersion } from './evidence.ts';
 
 export { canonicalJson, sha256, setSha256Digest } from './hash.ts';
 export type { Sha256Digest } from './hash.ts';

@@ -1,7 +1,7 @@
 // @zioladev/interop-conformance — core types (Phase IV: qualification).
 //
 // Phase IV JUDGES; it does not execute. It takes ALREADY-RECORDED evidence (Phase III's
-// `provider-conformance-report/2`) and evaluates it against a FROZEN, versioned interoperability
+// `provider-conformance-report/2`, or `/3` from interop-runtime 0.2.0) and evaluates it against a FROZEN, versioned interoperability
 // PROFILE, producing a qualification result. It never re-executes a trajectory and never rewrites a
 // lower layer's attribution — it only reads the closed report artifact.
 
@@ -11,7 +11,8 @@ export type Verdict = 'PASS' | 'FAIL';
 /**
  * The attribution categories the evidence may name. Phase IV only READS these (to check a profile's
  * forbidden set); it never assigns or relabels them (D3). Kept as a broad string union so a report
- * from any conformant generator is readable even if it adds a category within the `/2` contract.
+ * from any conformant generator is readable. A `/3` report is additionally checked against the frozen
+ * `/3` category list (REPORT_VOCABULARY_V3) and refused if it names anything else.
  */
 export type AttributionCategory = string;
 
@@ -46,7 +47,7 @@ export interface RequirementResult {
   evidence?: string;
 }
 
-/** A typed evidence bundle: the reports to qualify against. Accepts raw parsed `/2` report objects. */
+/** A typed evidence bundle: the reports to qualify against. Accepts raw parsed `/2` or `/3` report objects. */
 export interface QualificationBundle {
   reports: unknown[];
 }
@@ -92,6 +93,18 @@ export interface EvidenceManifest {
   qualifiedAt?: string;
 }
 
+/**
+ * A bundle entry that was REFUSED: an unsupported version, a malformed report, or a `/3` value outside
+ * the frozen vocabulary. It contributed nothing to the result (fail-closed); this records why.
+ */
+export interface RefusedEvidence {
+  /** Position of the entry in the bundle passed to qualify(). */
+  index: number;
+  /** The version the entry declared, when it declared a string. */
+  reportVersion?: string;
+  reason: string;
+}
+
 /** The qualification result: status + the reasons, always accompanied by the evidence manifest. */
 export interface QualificationResult {
   profile: string;
@@ -103,5 +116,7 @@ export interface QualificationResult {
   failures: RequirementResult[];
   /** Every requirement's per-lane verdict — the full evaluation record (held/failed/unevaluable). */
   requirements: RequirementResult[];
+  /** Bundle entries that could not be read, with the reason (0.3.0). Never counted as evidence. */
+  refused: RefusedEvidence[];
   evidence: EvidenceManifest;
 }

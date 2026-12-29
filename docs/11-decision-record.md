@@ -40,6 +40,27 @@ evidence lanes. It executes nothing and reinterprets nothing.
   requires and shows each cell's evidence lineage, but the final status follows the frozen profile logic —
   a disqualifying required cell disqualifies. Green cells never outvote it; qualification is never a tally
   over cells.
+- **D10 — The report versions read are named, and anything else is refused (0.3.0).** The qualifier reads
+  `provider-conformance-report/2` and `provider-conformance-report/3` (`SUPPORTED_REPORT_VERSIONS`) and
+  nothing else. `/2` is read exactly as 0.2.0 read it. `/3` is read strictly: `legs`, `carried`,
+  `invariants`, `attribution` and `summary` are required, and every closed value (leg outcome,
+  disposition and first owner; attribution category, verdict and signal; invariant kind; summary layer,
+  verdict and note) must be in the frozen `/3` vocabulary, re-declared here from interop-runtime 0.2.0's
+  `REPORT_VOCABULARY` (runtime D48) rather than imported. An unsupported version, a malformed report or an
+  out-of-vocabulary value makes the report unreadable: it contributes nothing, its lane stays absent
+  (`insufficient_evidence`, D2), and the result's `refused` list records its bundle index, declared
+  version and reason. A `/2` and a `/3` run of the same target are one same-target group (D8), so neither
+  version's verdict can outvote the other's.
+- **D11 — Trajectory PASS is not attainment, and unknown is not executed (0.3.0).** Under `/3` a
+  trajectory can be `trajectoryConformance: PASS` with `terminalAttained: false`: a valid provider
+  refusal (`provider_declined`), a correct execution-control stop, or an outcome with no verified
+  execution (`execution_unverified`, disposition `unknown`) is nobody's fault but is not attainment.
+  The `terminalAttained` requirement never holds for such a trajectory. When the report's
+  `terminal_not_attained` legs are a refusal, a stop or any other recorded outcome, the requirement
+  `failed`, and its detail names each leg's recorded outcome and, when no fault is recorded, says so — no
+  fault is invented or relabeled (D3). When the only legs left unattained have no verified execution, the
+  requirement is `unevaluable` (D7): the evidence cannot say whether the objective was met.
+  `terminalAttained` itself is the generator's verdict and is never re-derived.
 
 ## Success criterion (4A)
 
@@ -50,7 +71,7 @@ evidence lanes. It executes nothing and reinterprets nothing.
 ## 4A scope (shipped)
 
 - Consumes **`provider-conformance-report/2`** only (validated by contract version; other/malformed
-  reports are unreadable → the required lane is absent → `insufficient_evidence`).
+  reports are unreadable → the required lane is absent → `insufficient_evidence`). 0.3.0 adds `/3` (D10).
 - Two frozen profiles, differing **only by required lane** — the profile-relativity proof:
   - `trajectory/multi-provider-reference@1` (reference runtime lane)
   - `trajectory/multi-provider-native@1` (native `document.modelContext` browser lane)
@@ -120,6 +141,17 @@ The profile-required qualification matrix — a STRUCTURING of a qualification r
 Proven with real fixtures (31/31 tests): dual-lane matrix QUALIFIED with distinct per-lane lineage; a
 failing required lane NOT outvoted by a green lane (not_qualified); a missing lane → N/A column
 (insufficient_evidence); cell lineage matches the bundle manifest.
+
+## 0.3.0 scope
+
+Reads `provider-conformance-report/3` from interop-runtime 0.2.0 alongside `/2` (D10,
+D11). The read-model gains `legs` (both versions) and `definitions` (`/3`, when present: each provider's
+`valid`, `violations`, `annotations` and `unchecked`, runtime D47). The result and the matrix gain
+`refused`. Profiles and their requirement vocabulary are unchanged, and every 0.2.0 test passes
+unchanged. Proven with `/3` fixtures captured from the reference runtime (no model calls): a passing
+`/3` report qualifies; a refusal and a control stop are `not_qualified` on `terminalAttained` alone with
+conformance, provider grade and provider ownership held; an unverified outcome is `insufficient_evidence`;
+`/4` and each out-of-vocabulary value are refused with a reason.
 
 ## Phase IV status
 
